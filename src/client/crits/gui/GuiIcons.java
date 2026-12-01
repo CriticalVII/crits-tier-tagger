@@ -7,10 +7,10 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 /** High-resolution originals for GUI use; in-world glyph textures and metrics stay unchanged. */
-final class GuiIcons {
+public final class GuiIcons {
     private static final Map<Identifier, Identifier> TEXTURES = new HashMap<>();
     private GuiIcons() { }
-    static void draw(GuiGraphicsExtractor g, Identifier sprite, int x, int y, int size) {
+    public static void draw(GuiGraphicsExtractor g, Identifier sprite, int x, int y, int size) {
         draw(g, sprite, x, y, size, size);
     }
     static void draw(GuiGraphicsExtractor g, Identifier sprite, int x, int y, int width, int height) {

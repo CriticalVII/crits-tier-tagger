@@ -3,6 +3,7 @@ package crits.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import crits.TagFormatter;
+import crits.gui.GuiIcons;
 import crits.render.ModeIcons;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -23,16 +24,23 @@ public abstract class PlayerTabOverlayMixin {
 
     @WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)V"))
-    private void afritiers$drawTierAtFullOpacity(GuiGraphicsExtractor graphics, Font font, Component name,
+    private void afritiers$drawTaggedRow(GuiGraphicsExtractor graphics, Font font, Component name,
                                                 int x, int y, int colour, Operation<Void> draw) {
-        if (colour != 0xFFFFFFFF && name.getSiblings().size() == 2) {
-            // TagFormatter wraps the tier prefix and the original name in separate siblings.
-            Component prefix = name.getSiblings().getFirst();
-            if (!prefix.getSiblings().isEmpty()
-                    && ModeIcons.iconForFont(prefix.getSiblings().getFirst().getStyle().getFont()) != null) {
-                draw.call(graphics, font, prefix, x, y, 0xFFFFFFFF);
-                draw.call(graphics, font, name.getSiblings().getLast(), x + font.width(prefix), y, colour);
-                return;
+        if (name.getSiblings().size() == 2) {
+            // TagFormatter puts the mode icon first in the tier prefix.
+            var parts = name.getSiblings().getFirst().getSiblings();
+            if (!parts.isEmpty()) {
+                Component iconGlyph = parts.getFirst();
+                var icon = ModeIcons.iconForFont(iconGlyph.getStyle().getFont());
+                if (icon != null) {
+                    GuiIcons.draw(graphics, ModeIcons.sprite(icon).spriteId(), x, y, 9);
+                    var tierText = Component.empty();
+                    for (int i = 1; i < parts.size(); i++) tierText.append(parts.get(i));
+                    draw.call(graphics, font, tierText, x + font.width(iconGlyph), y, 0xFFFFFFFF);
+                    int nameX = x + font.width(name.getSiblings().getFirst());
+                    draw.call(graphics, font, name.getSiblings().getLast(), nameX, y, colour);
+                    return;
+                }
             }
         }
         draw.call(graphics, font, name, x, y, colour);

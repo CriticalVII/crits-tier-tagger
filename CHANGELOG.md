@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.9 — 2026-12-01
+
+- Render Tab mode icons as GUI textures and draw tier text separately from usernames on every tagged row. This avoids mixing custom icon glyphs with the server's text in a single draw.
+
 ## 2.3.8 — 2026-12-01
 
 - Request and decode compressed AfriTiers rankings to avoid incomplete uncompressed responses. Keep the 4 MiB limit before and after decompression.
