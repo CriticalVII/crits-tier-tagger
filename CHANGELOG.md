@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.8 — 2026-12-01
+
+- Request and decode compressed AfriTiers rankings to avoid incomplete uncompressed responses. Keep the 4 MiB limit before and after decompression.
+- Draw Tab tier icons and text at full opacity for spectator rows while keeping the original username dimmed.
+
 ## 2.3.7 — 2026-11-14
 
 - Keep the last successful AfriTiers snapshot visible while reconnects, API failures and cooldowns delay refreshes.
