@@ -1,1 +1,1 @@
-37ba74de1ccf1e234cea07cf12f614da24f6214f465788809389ab9cdd40482b  crits-tier-tagger-2.3.8.jar
+6dd6a41bb549db49f93c50f2f2cd9b7c35add0cd9008f90750924548381f1aa8  crits-tier-tagger-2.3.9.jar
