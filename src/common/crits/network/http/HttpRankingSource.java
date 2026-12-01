@@ -2,6 +2,8 @@ package crits.network.http;
 
 import crits.network.source.RankingSource;
 import crits.ranking.Rankings;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.*;
 import java.nio.ByteBuffer;
@@ -10,6 +12,7 @@ import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.*;
+import java.util.zip.GZIPInputStream;
 
 public final class HttpRankingSource implements RankingSource {
     public static final URI ENDPOINT = URI.create("https://afritiers.co.za/api/players");
@@ -33,6 +36,7 @@ public final class HttpRankingSource implements RankingSource {
     public Rankings fetch() throws Exception {
         HttpRequest request = HttpRequest.newBuilder(endpoint).timeout(timeout)
                 .header("Accept", "application/json")
+                .header("Accept-Encoding", "gzip")
                 .header("User-Agent", "AfriTiers-Tagger/1.0.0 (Minecraft 26.2)").GET().build();
         CompletableFuture<HttpResponse<byte[]>> pending = client.sendAsync(request, info -> {
             long length = info.headers().firstValueAsLong("Content-Length").orElse(0);
@@ -49,7 +53,19 @@ public final class HttpRankingSource implements RankingSource {
             if (!type.toLowerCase(java.util.Locale.ROOT).contains("application/json")) {
                 throw new ApiException("API did not return JSON", null);
             }
-            return Rankings.parse(new String(response.body(), StandardCharsets.UTF_8));
+            byte[] body = response.body();
+            String encoding = response.headers().firstValue("Content-Encoding").orElse("identity");
+            if ("gzip".equalsIgnoreCase(encoding)) {
+                try (var stream = new GZIPInputStream(new ByteArrayInputStream(body))) {
+                    body = stream.readNBytes(MAX_BYTES + 1);
+                } catch (IOException exception) {
+                    throw new ApiException("API returned incomplete or invalid gzip data", null);
+                }
+                if (body.length > MAX_BYTES) throw new ApiException("API response exceeded 4 MiB after decompression", null);
+            } else if (!"identity".equalsIgnoreCase(encoding)) {
+                throw new ApiException("API returned an unsupported content encoding", null);
+            }
+            return Rankings.parse(new String(body, StandardCharsets.UTF_8));
         } catch (TimeoutException exception) {
             pending.cancel(true);
             throw new ApiException("API request timed out", null);
@@ -58,7 +74,9 @@ public final class HttpRankingSource implements RankingSource {
             Thread.currentThread().interrupt();
             throw exception;
         } catch (ExecutionException exception) {
-            throw new ApiException("API connection failed or response exceeded 4 MiB", null);
+            String message = exception.getCause() instanceof ResponseTooLargeException
+                    ? "API response exceeded 4 MiB" : "API connection closed or failed before the response completed";
+            throw new ApiException(message, null);
         }
     }
 
@@ -71,6 +89,8 @@ public final class HttpRankingSource implements RankingSource {
     }
 
     @Override public void close() { client.shutdownNow(); }
+
+    private static final class ResponseTooLargeException extends IOException { }
 
     /** Cancel the subscription before an unbounded body can be accumulated. */
     static final class LimitedSubscriber implements HttpResponse.BodySubscriber<byte[]> {
@@ -92,7 +112,7 @@ public final class HttpRankingSource implements RankingSource {
             if (received > limit) {
                 done = true;
                 subscription.cancel();
-                delegate.onError(new IllegalArgumentException("Response too large"));
+                delegate.onError(new ResponseTooLargeException());
             } else delegate.onNext(buffers);
         }
         @Override public void onError(Throwable error) {
